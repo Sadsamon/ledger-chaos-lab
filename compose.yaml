@@ -1,3 +1,17 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://ledger_app:${APP_DB_PASSWORD}@postgres:5432/ledger
+  REDIS_URL: redis://redis:6379/0
+  PYTHONUNBUFFERED: "1"
+
+x-app: &app
+  build: .
+  environment: *app-env
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_started
+
 services:
   postgres:
     image: postgres:18
@@ -34,17 +48,23 @@ services:
         condition: service_healthy
 
   api:
-    build: .
-    environment:
-      DATABASE_URL: postgresql+asyncpg://ledger_app:${APP_DB_PASSWORD}@postgres:5432/ledger
-      REDIS_URL: redis://redis:6379/0
+    <<: *app
     ports:
       - "8000:8000"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_started
+
+  relay:
+    <<: *app
+    command: ["python", "-m", "ledger.workers.relay"]
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "ledger.workers.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+    restart: unless-stopped
+
+  provider:
+    build: .
+    command: ["uvicorn", "app:app", "--app-dir", "chaos-lab/provider", "--host", "0.0.0.0", "--port", "9000"]
 
 volumes:
   pgdata:

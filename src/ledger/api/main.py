@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
+from ledger.api.admin import router as admin_router
 from ledger.api.routes import router
 from ledger.config import get_settings
 from ledger.db.engine import build_engine
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Ledger Engine", lifespan=lifespan)
 app.include_router(router)
+app.include_router(admin_router)
 
 
 @app.exception_handler(PoolTimeout)

@@ -6,5 +6,6 @@ alembic
 asyncpg
 psycopg[binary]
 redis
+celery
 httpx
 pytest

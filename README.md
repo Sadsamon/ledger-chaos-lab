@@ -4,12 +4,14 @@
     make up
     curl localhost:8000/ready
     make test
+    make demo   # provider outage, dead letter, replay
 
 ## Status
 - [x] Phase 1: architecture
 - [x] Phase 2: scaffold and schema
 - [x] Phase 3: transfer and FX write path, idempotency, concurrency tests
-- [ ] Phase 4: outbox relay, workers, retries, dead-letter queue
+- [x] Phase 4: outbox relay, workers, retries, dead-letter queue
+- [ ] Phase 5: metrics, structured logs, dashboards, rate limiting
 
 Decisions are in `docs/adr/`.
 
@@ -24,6 +26,9 @@ Decisions are in `docs/adr/`.
   Requests pass the stale balance check and hit the `wallet_not_negative` constraint,
   surfacing as server errors. The constraint protects the money; the lock gives a clean 409.
 - **Phase 3 limits:** no rate limiting yet; rejected and replayed requests are not audited.
+- **Phase 4 race (caught in design):** a worker can receive a message before the relay
+  commits. With `SKIP LOCKED` it would drop it, so the worker blocks on the row instead.
+- **Phase 4 limits:** a dead-lettered transfer stays `posted`; there is no automatic reversal.
 
 ## API
 Create keys: `docker compose exec api python -m ledger.seed me admin`.

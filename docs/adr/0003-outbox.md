@@ -1,9 +1,13 @@
-# ADR 0003: Transactional outbox
-**Status:** accepted, not yet implemented.
+# ADR 0003: Transactional outbox, retry state in Postgres
+**Status:** accepted and implemented.
 
-**Decision:** write events in the same transaction as the ledger; a relay publishes them.
+**Decision:** events commit with the ledger. A relay publishes them to Celery. Attempts,
+backoff and dead letters are stored in Postgres, not in Celery retries. After 5 failed
+attempts an event is dead-lettered for manual replay.
 
-**Why:** publishing directly can lose events or announce rolled-back transfers.
+**Why:** direct publishing can lose events. Redis can also lose queued messages, so it
+must not own retry state. A sweeper re-queues published events that never finished.
 
-**Cost:** delivery is at least once, so consumers deduplicate. Redis can lose a published
-message, so a sweeper must re-send events with no processed record.
+**Cost:** at-least-once delivery, so the worker and provider deduplicate. The worker holds
+a row lock and a DB connection during the provider call (3 s timeout). A deep queue makes
+the sweeper send duplicates, which adds load when the system is already slow.
