@@ -2,9 +2,12 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy import text
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
+from ledger.api.routes import router
 from ledger.config import get_settings
 from ledger.db.engine import build_engine
 
@@ -22,6 +25,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Ledger Engine", lifespan=lifespan)
+app.include_router(router)
+
+
+@app.exception_handler(PoolTimeout)
+async def pool_exhausted(request: Request, exc: PoolTimeout) -> JSONResponse:
+    """Shed load clearly. The client retries with the same idempotency key."""
+    return JSONResponse({"error": "busy"}, status_code=503, headers={"Retry-After": "1"})
 
 
 @app.get("/health")

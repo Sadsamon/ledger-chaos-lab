@@ -8,7 +8,8 @@
 ## Status
 - [x] Phase 1: architecture
 - [x] Phase 2: scaffold and schema
-- [ ] Phase 3: transfer and FX write path, idempotency, concurrency tests
+- [x] Phase 3: transfer and FX write path, idempotency, concurrency tests
+- [ ] Phase 4: outbox relay, workers, retries, dead-letter queue
 
 Decisions are in `docs/adr/`.
 
@@ -17,3 +18,14 @@ Decisions are in `docs/adr/`.
   `accounts.balance` matches the entries, or require a transfer to have entries. It also
   lets a balanced pair be appended to an old transfer. The service layer and a
   reconciliation check must cover these.
+- **Phase 2 bug:** the lock file lacked `greenlet`, which SQLAlchemy's async engine needs.
+  Fixed by depending on `sqlalchemy[asyncio]`.
+- **Phase 3 experiment:** with account row locks removed, `test_no_double_spend` fails.
+  Requests pass the stale balance check and hit the `wallet_not_negative` constraint,
+  surfacing as server errors. The constraint protects the money; the lock gives a clean 409.
+- **Phase 3 limits:** no rate limiting yet; rejected and replayed requests are not audited.
+
+## API
+Create keys: `docker compose exec api python -m ledger.seed me admin`.
+Send it as `X-API-Key`. Money-moving POSTs also need `Idempotency-Key`.
+Interactive docs: port 8000, path `/docs`.
