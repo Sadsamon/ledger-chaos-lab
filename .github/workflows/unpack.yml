@@ -1,0 +1,23 @@
+name: Unpack zips
+on:
+  push:
+    paths: ['*.zip']
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack, delete, commit
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            unzip -o "$z"
+            rm "$z"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack upload" || exit 0
+          git push
