@@ -1,9 +1,10 @@
 import logging
 
 import httpx
-from celery import Celery
+from celery import Celery, signals
 from sqlalchemy import create_engine
 
+from ledger.logging_config import configure_logging
 from ledger.workers.outbox import handle
 from ledger.workers.settings import WorkerSettings
 
@@ -20,6 +21,12 @@ celery.conf.update(
     broker_connection_retry_on_startup=True,
     broker_transport_options={"socket_timeout": 5, "socket_connect_timeout": 2},
 )
+
+
+@signals.setup_logging.connect
+def _configure_logging(**_):
+    configure_logging()
+
 
 # Connects lazily, so each forked worker opens its own connections.
 engine = create_engine(settings.sync_database_url, pool_size=2, pool_pre_ping=True)
@@ -38,4 +45,4 @@ def settle(event_id: str, payload: dict) -> None:
 @celery.task(name="ledger.settle")
 def settle_event(event_id: str) -> None:
     result = handle(engine, event_id, settle, settings.max_attempts, settings.backoff_base)
-    log.info("event=%s result=%s", event_id, result)
+    log.info("event handled", extra={"event_id": event_id, "result": result})

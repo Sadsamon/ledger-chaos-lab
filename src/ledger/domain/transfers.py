@@ -1,14 +1,17 @@
 import json
+import time
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from ledger.domain.errors import LedgerError
+from ledger.metrics import LOCK_WAIT
 
 
 async def _lock_accounts(conn: AsyncConnection, ids: list) -> dict:
     # One global lock order (by id) prevents deadlocks. NO KEY UPDATE still
     # serialises balance writers without blocking foreign-key checks.
+    started = time.perf_counter()
     rows = await conn.execute(
         text(
             "SELECT id, client_id, kind, currency, balance FROM accounts "
@@ -16,6 +19,7 @@ async def _lock_accounts(conn: AsyncConnection, ids: list) -> dict:
         ),
         {"ids": ids},
     )
+    LOCK_WAIT.observe(time.perf_counter() - started)
     return {row.id: row for row in rows}
 
 

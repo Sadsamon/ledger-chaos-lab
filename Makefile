@@ -2,7 +2,7 @@
 
 up:
 	@test -f .env || cp .env.example .env
-	docker compose up -d --build --wait postgres redis api relay worker provider
+	docker compose up -d --build --wait postgres redis api relay worker provider prometheus grafana
 
 down:
 	docker compose down

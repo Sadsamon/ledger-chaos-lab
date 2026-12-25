@@ -3,6 +3,10 @@ import hashlib
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import text
 
+from ledger.api import rate_limit
+from ledger.config import get_settings
+from ledger.metrics import RATE_LIMITED
+
 
 def hash_key(api_key: str) -> str:
     # Keys are 256-bit random values, so a fast hash is enough.
@@ -19,6 +23,12 @@ async def current_client(request: Request, x_api_key: str = Header()):
         ).first()
     if row is None:
         raise HTTPException(401, "invalid_api_key")
+    allowed, retry_after = await rate_limit.check(
+        request.app.state.redis, row.id, get_settings().rate_limit_per_minute
+    )
+    if not allowed:
+        RATE_LIMITED.inc()
+        raise HTTPException(429, "rate_limited", headers={"Retry-After": str(retry_after)})
     return row
 
 

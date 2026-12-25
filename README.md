@@ -11,7 +11,8 @@
 - [x] Phase 2: scaffold and schema
 - [x] Phase 3: transfer and FX write path, idempotency, concurrency tests
 - [x] Phase 4: outbox relay, workers, retries, dead-letter queue
-- [ ] Phase 5: metrics, structured logs, dashboards, rate limiting
+- [x] Phase 5: metrics, structured logs, dashboards, rate limiting
+- [ ] Phase 6: load tests and tuning (k6), with before/after numbers
 
 Decisions are in `docs/adr/`.
 
@@ -29,6 +30,8 @@ Decisions are in `docs/adr/`.
 - **Phase 4 race (caught in design):** a worker can receive a message before the relay
   commits. With `SKIP LOCKED` it would drop it, so the worker blocks on the row instead.
 - **Phase 4 limits:** a dead-lettered transfer stays `posted`; there is no automatic reversal.
+- **Phase 5 limits:** worker-side metrics are missing (see ADR 0004). The Grafana dashboard
+  needs a host with open ports; CI checks the metrics instead.
 
 ## API
 Create keys: `docker compose exec api python -m ledger.seed me admin`.

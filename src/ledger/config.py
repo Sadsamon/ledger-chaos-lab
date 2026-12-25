@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     redis_url: str
     db_pool_size: int = 10
     db_pool_timeout: float = 3.0
+    rate_limit_per_minute: int = 600
 
 
 @lru_cache

@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ledger.domain.errors import LedgerError
+from ledger.metrics import IDEMPOTENT_REPLAYS, REJECTIONS
 
 
 async def run_once(
@@ -46,12 +47,14 @@ async def run_once(
             ).one()
             if row.request_hash != digest:
                 return 422, {"error": "idempotency_key_reused"}
+            IDEMPOTENT_REPLAYS.inc()
             return row.response_code, row.response_body
 
         try:
             async with conn.begin_nested():  # undo partial work, keep the claim
                 status, body = 201, await work(conn)
         except LedgerError as exc:
+            REJECTIONS.labels(exc.code).inc()
             status, body = exc.status, {"error": exc.code}
 
         await conn.execute(
