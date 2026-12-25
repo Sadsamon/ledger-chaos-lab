@@ -1,0 +1,33 @@
+name: CI
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Unpack zips"]
+    types: [completed]
+  push:
+    paths-ignore: ['*.zip']
+jobs:
+  verify:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - name: Tests
+        run: make test
+      - name: Chaos demo
+        run: make demo
+      - name: Metrics snapshot
+        if: always()
+        run: |
+          {
+            echo '### Metrics'
+            echo '```'
+            curl -s localhost:8000/metrics | grep -E '^ledger_(http_requests_total|db_pool|account_lock)' | head -40
+            curl -s localhost:8000/ready
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
