@@ -1,9 +1,11 @@
 import json
+import random
 import time
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from ledger.config import get_settings
 from ledger.domain.errors import LedgerError
 from ledger.metrics import LOCK_WAIT
 
@@ -23,11 +25,18 @@ async def _lock_accounts(conn: AsyncConnection, ids: list) -> dict:
     return {row.id: row for row in rows}
 
 
+def _shard_count() -> int:
+    return max(1, min(16, get_settings().system_account_shards))
+
+
 async def _system_account(conn, kind: str, currency: str):
+    """Pick a random shard so concurrent requests stop queueing on one row."""
     return (
         await conn.execute(
-            text("SELECT id FROM accounts WHERE kind = :k AND currency = :c"),
-            {"k": kind, "c": currency},
+            text(
+                "SELECT id FROM accounts WHERE kind = :k AND currency = :c AND shard = :s"
+            ),
+            {"k": kind, "c": currency, "s": random.randrange(_shard_count())},
         )
     ).scalar_one()
 

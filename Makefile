@@ -1,4 +1,4 @@
-.PHONY: up down reset test demo logs
+.PHONY: up down reset test demo logs bench
 
 up:
 	@test -f .env || cp .env.example .env
@@ -20,3 +20,6 @@ demo: up
 
 logs:
 	docker compose logs -f api relay worker
+
+bench:
+	bash chaos-lab/bench.sh

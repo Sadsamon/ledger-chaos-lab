@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_pool_timeout: float = 3.0
     rate_limit_per_minute: int = 600
+    system_account_shards: int = 1  # 1 = baseline; up to 16 are provisioned
 
 
 @lru_cache

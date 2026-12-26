@@ -12,7 +12,8 @@
 - [x] Phase 3: transfer and FX write path, idempotency, concurrency tests
 - [x] Phase 4: outbox relay, workers, retries, dead-letter queue
 - [x] Phase 5: metrics, structured logs, dashboards, rate limiting
-- [ ] Phase 6: load tests and tuning (k6), with before/after numbers
+- [x] Phase 6: load tests (k6) and tuning
+- [ ] Phase 7: failure injection (Redis, worker and database faults)
 
 Decisions are in `docs/adr/`.
 
@@ -32,6 +33,14 @@ Decisions are in `docs/adr/`.
 - **Phase 4 limits:** a dead-lettered transfer stays `posted`; there is no automatic reversal.
 - **Phase 5 limits:** worker-side metrics are missing (see ADR 0004). The Grafana dashboard
   needs a host with open ports; CI checks the metrics instead.
+- **Phase 6 first look (laptop-class sandbox, not published results):** sharding cut average
+  lock wait about 9x on deposits (66 ms to 7.5 ms), but throughput barely moved. The API
+  process, not the lock, was the next limit. Real numbers come from `make bench` in CI.
+
+## Benchmarks
+Run the **Bench** workflow in GitHub Actions, or `make bench`. The results table appears
+in the run summary. Configurations: baseline (1 shard, pool 10), sharded (16, pool 10) and
+sharded with pool 30. Deposits hit the hot rows; transfers are the control.
 
 ## API
 Create keys: `docker compose exec api python -m ledger.seed me admin`.
