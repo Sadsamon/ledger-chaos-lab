@@ -1,0 +1,20 @@
+name: Bench
+on: workflow_dispatch
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - name: Run benchmarks
+        run: make bench
+      - name: Results
+        if: always()
+        run: |
+          { echo '### Results'; cat results/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-results
+          path: results/
