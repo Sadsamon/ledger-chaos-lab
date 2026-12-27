@@ -33,13 +33,20 @@ Decisions are in `docs/adr/`.
 - **Phase 4 limits:** a dead-lettered transfer stays `posted`; there is no automatic reversal.
 - **Phase 5 limits:** worker-side metrics are missing (see ADR 0004). The Grafana dashboard
   needs a host with open ports; CI checks the metrics instead.
-- **Phase 6 first look (laptop-class sandbox, not published results):** sharding cut average
-  lock wait about 9x on deposits (66 ms to 7.5 ms), but throughput barely moved. The API
-  process, not the lock, was the next limit. Real numbers come from `make bench` in CI.
+- **Phase 6 result (Bench #1, GitHub Actions runner, 32 users, 20 s per row, one run each):**
+  sharding cut average lock wait on deposits from 27.1 ms to 2.6 ms (about 10x). Throughput
+  went from 277 to 314 req/s, but the control scenario (transfers, untouched by sharding)
+  moved between 297 and 325 req/s, so that gain is inside the noise. p95 did not change.
+- **Phase 6 surprise:** a bigger DB pool (30) made things worse: deposit lock wait rose back
+  to 23.2 ms and p99 to 258 ms. A small pool queues requests outside the database; a big
+  one lets them all pile onto the same rows.
+- **Phase 6 conclusion:** throughput stays near 300 req/s in every row, so the ceiling is CPU
+  (one API process, the database and the load generator share a small runner), not locks.
+  Next levers: more API workers, fewer database round trips per transfer, and repeat runs.
 
 ## Benchmarks
 Run the **Bench** workflow in GitHub Actions, or `make bench`. The results table appears
-in the run summary. Configurations: baseline (1 shard, pool 10), sharded (16, pool 10) and
+in the run summary. Results above. Configurations: baseline (1 shard, pool 10), sharded (16, pool 10) and
 sharded with pool 30. Deposits hit the hot rows; transfers are the control.
 
 ## API
