@@ -33,6 +33,7 @@ Send it as `X-API-Key`; money-moving POSTs also need `Idempotency-Key`. Docs at 
 - Sharding shared accounts: deposit lock wait 27.1 ms to 2.6 ms. Throughput change is
   within noise (about 300 req/s everywhere; CPU is the ceiling).
 - Hung Redis: median latency 1,009 ms without a circuit breaker, 8 ms with one.
+- Postgres outage: p99 10,010 ms before a 2 s connect timeout, 88 ms after.
 - All six chaos scenarios kept every money invariant, including a Postgres outage, a
   killed worker and a wiped Redis.
 
@@ -70,7 +71,13 @@ Send it as `X-API-Key`; money-moving POSTs also need `Idempotency-Key`. Docs at 
   it drained in 1 s, so that was an artefact of my test setup, not a system fault.
 - **Phase 7 open question:** during the Postgres outage only 23.5% of attempts succeeded and
   p99 reached 10,010 ms (the client timeout), so requests hang instead of failing fast. The
-  cause is not yet confirmed. Phase 8 adds a 2 s connect timeout and a 503 handler (ADR 0007); measurement pending.
+  cause is not yet confirmed. Phase 8 added a 2 s connect timeout and a 503 handler (ADR 0007).
+- **Phase 8 result (Chaos #2):** during the same outage p99 fell from 10,010 ms to 88 ms and
+  completed attempts rose from 102 to 189, because requests now fail fast instead of hanging.
+  The success share went down (23.5% to 15.3%) for a good reason: a Postgres outage cannot be
+  served, and quick failures count as attempts. Ambiguous operations rose from 4 to 8 because the
+  test client gives up after 15 retries at 0.5 s, which is now shorter than the outage; the money
+  checks still held.
 - **Phase 7 limits:** crude faults only (see ADR 0006).
 
 ## Known limits

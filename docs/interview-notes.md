@@ -35,8 +35,8 @@ ceiling was CPU near 300 req/s. Honest summary: I fixed the lock queue, then fou
 **What did chaos testing find?** A hung Redis (not dead) made median latency 1,009 ms,
 because the rate limiter waited out its 1 s timeout on every request. A circuit breaker
 brought it to 8 ms. A dead Redis was harmless. Worker kills produced 3 duplicate provider
-calls, absorbed by idempotency keys. During a Postgres outage, requests hung (p99 10 s);
-ADR 0007 is the fix I am measuring.
+calls, absorbed by idempotency keys. During a Postgres outage, requests hung (p99 10,010 ms).
+A 2 s connect timeout plus a 503 handler brought p99 to 88 ms (Chaos #2, single run).
 
 **What is wrong with it?** A dead-lettered transfer stays `posted` with no reversal. Worker
 metrics are missing. The rate limiter is a fixed window (up to 2x burst at boundaries) and
