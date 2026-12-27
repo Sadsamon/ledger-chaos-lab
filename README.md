@@ -1,22 +1,40 @@
 # Fault-Tolerant Payment & Ledger Engine + Chaos Lab
 
-## Run (GitHub Codespaces or any Docker host)
-    make up
-    curl localhost:8000/ready
-    make test
-    make demo   # provider outage, dead letter, replay
+A multi-currency double-entry ledger (FastAPI, PostgreSQL, Redis, Celery) with idempotent
+writes, a transactional outbox, observability, and a lab that breaks it on purpose.
+Everything here was measured in CI, and the log below includes what went wrong.
 
-## Status
-- [x] Phase 1: architecture
-- [x] Phase 2: scaffold and schema
-- [x] Phase 3: transfer and FX write path, idempotency, concurrency tests
-- [x] Phase 4: outbox relay, workers, retries, dead-letter queue
-- [x] Phase 5: metrics, structured logs, dashboards, rate limiting
-- [x] Phase 6: load tests (k6) and tuning
-- [x] Phase 7: failure injection (Redis, worker and database faults)
-- [ ] Phase 8: final polish (architecture diagram, write-up, interview notes)
+## Guarantees
+| guarantee | how | proven by |
+|---|---|---|
+| no double spend, no negative wallet | row locks in id order plus a CHECK constraint | concurrency tests |
+| a retry never applies twice | idempotency key committed with the money | concurrency tests, chaos |
+| every transfer balances per currency | deferred trigger, checked at COMMIT | schema tests, chaos |
+| the ledger cannot be edited | append-only triggers, low-privilege app role | schema tests |
+| events are not lost | transactional outbox, retries in Postgres, sweeper, dead letters | `make demo`, chaos |
+| survives Redis, worker and Postgres faults | fail-open limiter with breaker, idempotent retries | `make chaos` |
 
-Decisions are in `docs/adr/`.
+## Run (any Docker host, or GitHub Actions)
+    make up       # stack, plus Prometheus :9090 and Grafana :3000
+    make test     # 20 tests
+    make demo     # provider outage, dead letter, replay
+    make bench    # k6, three configurations
+    make chaos    # six fault scenarios
+
+Create an API key: `docker compose exec api python -m ledger.seed me admin`.
+Send it as `X-API-Key`; money-moving POSTs also need `Idempotency-Key`. Docs at `/docs`.
+
+## More
+- Architecture diagrams: `docs/architecture.md`
+- Decisions: `docs/adr/` (0001 to 0007)
+- Interview notes: `docs/interview-notes.md`
+
+## Headline results (single CI runs, shared runner)
+- Sharding shared accounts: deposit lock wait 27.1 ms to 2.6 ms. Throughput change is
+  within noise (about 300 req/s everywhere; CPU is the ceiling).
+- Hung Redis: median latency 1,009 ms without a circuit breaker, 8 ms with one.
+- All six chaos scenarios kept every money invariant, including a Postgres outage, a
+  killed worker and a wiped Redis.
 
 ## Engineering log
 - **Phase 2:** balance is enforced by a deferred trigger. Known gaps: it cannot check that
@@ -52,19 +70,12 @@ Decisions are in `docs/adr/`.
   it drained in 1 s, so that was an artefact of my test setup, not a system fault.
 - **Phase 7 open question:** during the Postgres outage only 23.5% of attempts succeeded and
   p99 reached 10,010 ms (the client timeout), so requests hang instead of failing fast. The
-  cause is not yet confirmed. Next experiment: a short connect timeout, then re-measure.
+  cause is not yet confirmed. Phase 8 adds a 2 s connect timeout and a 503 handler (ADR 0007); measurement pending.
 - **Phase 7 limits:** crude faults only (see ADR 0006).
 
-## Chaos
-Run the **Chaos** workflow in GitHub Actions, or `make chaos`. Any broken money invariant
-fails the run.
-
-## Benchmarks
-Run the **Bench** workflow in GitHub Actions, or `make bench`. The results table appears
-in the run summary. Results above. Configurations: baseline (1 shard, pool 10), sharded (16, pool 10) and
-sharded with pool 30. Deposits hit the hot rows; transfers are the control.
-
-## API
-Create keys: `docker compose exec api python -m ledger.seed me admin`.
-Send it as `X-API-Key`. Money-moving POSTs also need `Idempotency-Key`.
-Interactive docs: port 8000, path `/docs`.
+## Known limits
+- A dead-lettered transfer stays `posted`; there is no automatic reversal.
+- No worker-side metrics; Grafana needs a host with open ports.
+- Fixed-window rate limiting; the breaker lets everything through for 10 s.
+- Chaos faults are crude; benchmarks share a machine with the database.
+- The external and house balances are spread over 16 rows, so a true total needs a sum.

@@ -12,4 +12,6 @@ def build_engine(settings: Settings) -> AsyncEngine:
         pool_timeout=settings.db_pool_timeout,
         pool_pre_ping=True,
         isolation_level="READ COMMITTED",
+        # Fail fast when the database is unreachable instead of waiting out asyncpg's 60 s.
+        connect_args={"timeout": settings.db_connect_timeout},
     )

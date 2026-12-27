@@ -62,3 +62,27 @@ def test_breaker_skips_redis_after_repeated_failures():
         rate_limit.reset()
 
     asyncio.run(scenario())
+
+
+def test_database_down_returns_503_quickly():
+    import time
+
+    from ledger.config import get_settings
+    from ledger.db.engine import build_engine
+
+    async def scenario():
+        async with app.router.lifespan_context(app):
+            real = app.state.engine
+            dead = build_engine(get_settings().model_copy(
+                update={"database_url": "postgresql+asyncpg://x:y@127.0.0.1:1/z"}))
+            app.state.engine = dead
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://t") as http:
+                started = time.time()
+                r = await http.get(f"/accounts/{uuid.uuid4()}", headers={"X-API-Key": "k"})
+            app.state.engine = real
+            await dead.dispose()
+        assert r.status_code == 503 and r.json() == {"error": "database_unavailable"}
+        assert time.time() - started < 3
+
+    asyncio.run(scenario())

@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from redis.asyncio import Redis
 from sqlalchemy import text
+from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from ledger.api.admin import router as admin_router
@@ -37,6 +38,16 @@ app = FastAPI(title="Ledger Engine", lifespan=lifespan)
 app.add_middleware(ObservabilityMiddleware)
 app.include_router(router)
 app.include_router(admin_router)
+
+
+async def database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    """Postgres is unreachable: say so quickly. Clients retry with the same key."""
+    return JSONResponse({"error": "database_unavailable"}, status_code=503,
+                        headers={"Retry-After": "1"})
+
+
+for _exc in (OperationalError, InterfaceError, OSError):
+    app.add_exception_handler(_exc, database_unavailable)
 
 
 @app.exception_handler(PoolTimeout)
