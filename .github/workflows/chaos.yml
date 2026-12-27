@@ -1,0 +1,18 @@
+name: Chaos
+on: workflow_dispatch
+jobs:
+  chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install httpx==0.29.0
+      - name: Run chaos scenarios
+        run: make chaos
+      - name: Results
+        if: always()
+        run: |
+          { echo '### Chaos results'; cat results/chaos.md; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
