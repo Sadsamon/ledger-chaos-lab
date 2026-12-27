@@ -44,12 +44,15 @@ Decisions are in `docs/adr/`.
 - **Phase 6 conclusion:** throughput stays near 300 req/s in every row, so the ceiling is CPU
   (one API process, the database and the load generator share a small runner), not locks.
   Next levers: more API workers, fewer database round trips per transfer, and repeat runs.
-- **Phase 7 finding (sandbox, to be confirmed in CI):** a hung Redis (paused, not dead)
-  pushed median latency to about 1,013 ms, because the rate limiter waited out its 1 s
-  timeout on every request, and throughput fell by roughly 4x. A circuit breaker brought
-  the median back to about 14 ms. A dead Redis was harmless because connections fail fast.
-- **Phase 7 finding:** after Redis came back from an outage, the outbox took far longer to
-  drain than the 10 s sweeper alone explains; the relay's broker connection recovers slowly.
+- **Phase 7 result (Chaos #1, GitHub Actions):** all six scenarios passed every money check.
+  A hung (paused) Redis without the breaker made median latency 1,009 ms and cut completed
+  attempts to 102, against 427 for a dead Redis. With the breaker: median 8 ms, 389 attempts.
+  A dead Redis is harmless because connections fail fast; a hung one is the dangerous case.
+- **Phase 7 correction:** in my sandbox the outbox drained slowly after a Redis outage. In CI
+  it drained in 1 s, so that was an artefact of my test setup, not a system fault.
+- **Phase 7 open question:** during the Postgres outage only 23.5% of attempts succeeded and
+  p99 reached 10,010 ms (the client timeout), so requests hang instead of failing fast. The
+  cause is not yet confirmed. Next experiment: a short connect timeout, then re-measure.
 - **Phase 7 limits:** crude faults only (see ADR 0006).
 
 ## Chaos
