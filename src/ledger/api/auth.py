@@ -24,7 +24,8 @@ async def current_client(request: Request, x_api_key: str = Header()):
     if row is None:
         raise HTTPException(401, "invalid_api_key")
     allowed, retry_after = await rate_limit.check(
-        request.app.state.redis, row.id, get_settings().rate_limit_per_minute
+        request.app.state.redis, row.id, get_settings().rate_limit_per_minute,
+        breaker=get_settings().rate_limit_breaker,
     )
     if not allowed:
         RATE_LIMITED.inc()

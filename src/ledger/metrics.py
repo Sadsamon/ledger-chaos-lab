@@ -24,3 +24,6 @@ RATE_LIMIT_ERRORS = Counter(
 )
 POOL_IN_USE = Gauge("ledger_db_pool_in_use", "DB connections checked out")
 POOL_SIZE = Gauge("ledger_db_pool_size", "DB pool size")
+RATE_LIMIT_BREAKER_OPEN = Counter(
+    "ledger_rate_limit_breaker_opened_total", "Times the rate limiter breaker opened"
+)

@@ -1,4 +1,4 @@
-.PHONY: up down reset test demo logs bench
+.PHONY: up down reset test demo logs bench chaos
 
 up:
 	@test -f .env || cp .env.example .env
@@ -23,3 +23,6 @@ logs:
 
 bench:
 	bash chaos-lab/bench.sh
+
+chaos:
+	bash chaos-lab/chaos.sh

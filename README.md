@@ -13,7 +13,8 @@
 - [x] Phase 4: outbox relay, workers, retries, dead-letter queue
 - [x] Phase 5: metrics, structured logs, dashboards, rate limiting
 - [x] Phase 6: load tests (k6) and tuning
-- [ ] Phase 7: failure injection (Redis, worker and database faults)
+- [x] Phase 7: failure injection (Redis, worker and database faults)
+- [ ] Phase 8: final polish (architecture diagram, write-up, interview notes)
 
 Decisions are in `docs/adr/`.
 
@@ -43,6 +44,17 @@ Decisions are in `docs/adr/`.
 - **Phase 6 conclusion:** throughput stays near 300 req/s in every row, so the ceiling is CPU
   (one API process, the database and the load generator share a small runner), not locks.
   Next levers: more API workers, fewer database round trips per transfer, and repeat runs.
+- **Phase 7 finding (sandbox, to be confirmed in CI):** a hung Redis (paused, not dead)
+  pushed median latency to about 1,013 ms, because the rate limiter waited out its 1 s
+  timeout on every request, and throughput fell by roughly 4x. A circuit breaker brought
+  the median back to about 14 ms. A dead Redis was harmless because connections fail fast.
+- **Phase 7 finding:** after Redis came back from an outage, the outbox took far longer to
+  drain than the 10 s sweeper alone explains; the relay's broker connection recovers slowly.
+- **Phase 7 limits:** crude faults only (see ADR 0006).
+
+## Chaos
+Run the **Chaos** workflow in GitHub Actions, or `make chaos`. Any broken money invariant
+fails the run.
 
 ## Benchmarks
 Run the **Bench** workflow in GitHub Actions, or `make bench`. The results table appears

@@ -43,3 +43,22 @@ def test_metrics_and_request_id():
         assert "ledger_db_pool_size 10.0" in body
 
     asyncio.run(scenario())
+
+
+def test_breaker_skips_redis_after_repeated_failures():
+    class Broken:
+        calls = 0
+
+        def pipeline(self):
+            Broken.calls += 1
+            raise ConnectionError
+
+    async def scenario():
+        rate_limit.reset()
+        for _ in range(10):
+            allowed, _ = await rate_limit.check(Broken(), uuid.uuid4(), 1)
+            assert allowed
+        assert Broken.calls == rate_limit.FAILURES_TO_OPEN
+        rate_limit.reset()
+
+    asyncio.run(scenario())

@@ -54,11 +54,15 @@ services:
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
       SYSTEM_ACCOUNT_SHARDS: ${SYSTEM_ACCOUNT_SHARDS:-1}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      RATE_LIMIT_BREAKER: ${RATE_LIMIT_BREAKER:-1}
     ports:
       - "8000:8000"
 
   relay:
     <<: *app
+    environment:
+      <<: *app-env
+      SWEEP_AFTER_SECONDS: ${SWEEP_AFTER_SECONDS:-60}
     command: ["python", "-m", "ledger.workers.relay"]
     restart: unless-stopped
 
@@ -70,6 +74,8 @@ services:
   provider:
     build: .
     command: ["uvicorn", "app:app", "--app-dir", "chaos-lab/provider", "--host", "0.0.0.0", "--port", "9000"]
+    ports:
+      - "127.0.0.1:9000:9000"
 
   prometheus:
     image: prom/prometheus:latest
